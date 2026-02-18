@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickPoll - Vote</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #f5f5f5; 
+            padding: 20px; 
+            max-width: 500px; 
+            margin: 0 auto; 
+        }
+        .card { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 16px; 
+            margin-bottom: 15px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1); 
+        }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; }
+        h2 { margin-bottom: 15px; color: #333; font-size: 24px; }
+        button { 
+            background: #4CAF50; 
+            color: white; 
+            border: none; 
+            padding: 16px; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-size: 18px; 
+            width: 100%; 
+            margin-top: 10px; 
+            font-weight: 600;
+        }
+        button:active { transform: scale(0.98); }
+        .btn-gray { background: #666; }
+        .vote-option { 
+            background: #f8f9fa; 
+            border: 2px solid #e0e0e0;
+            padding: 20px; 
+            margin: 12px 0; 
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 18px;
+            text-align: left;
+            width: 100%;
+        }
+        .vote-option.selected { 
+            border-color: #4CAF50; 
+            background: #e8f5e9; 
+            color: #2e7d32;
+            font-weight: bold;
+        }
+        .submit-btn {
+            background: #4CAF50;
+            padding: 18px;
+            font-size: 20px;
+            margin-top: 20px;
+        }
+        .submit-btn:disabled {
+            background: #ccc;
+        }
+        .progress-bg { 
+            background: #e0e0e0; 
+            height: 40px; 
+            border-radius: 20px; 
+            overflow: hidden; 
+            margin: 10px 0;
+        }
+        .progress-fill { 
+            background: #4CAF50; 
+            height: 100%; 
+            display: flex; 
+            align-items: center; 
+            padding-left: 15px; 
+            color: white; 
+            font-weight: bold;
+        }
+        .center { text-align: center; }
+        .badge {
+            background: #e3f2fd;
+            color: #1976d2;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- VOTE SCREEN -->
+<div id="voteScreen">
+    <div class="card" style="text-align: center;">
+        <span class="badge">🗳️ VOTE NOW</span>
+        <h2 id="voteQuestion">Loading...</h2>
+    </div>
+    
+    <div class="card">
+        <div id="voteOptions"></div>
+        <button id="submitBtn" class="submit-btn" onclick="submitVote()" disabled>SELECT AN OPTION</button>
+    </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div id="resultScreen" class="hidden">
+    <div class="card">
+        <h2>Results</h2>
+        <div id="resultsList"></div>
+        <p class="center" style="margin-top: 20px; color: #666;">
+            Total: <strong id="totalCount">0</strong> votes
+        </p>
+        <button onclick="location.reload()">↻ Vote Again</button>
+    </div>
+</div>
+
+<script>
+    // DEFAULT POLL (in case nothing created yet)
+    const DEFAULT_POLL = {
+        question: "Are you happy?",
+        options: [
+            { text: "Yes", votes: 0 },
+            { text: "No", votes: 0 }
+        ],
+        total: 0
+    };
+    
+    let poll = null;
+    let selectedIdx = null;
+    
+    // Load poll immediately
+    window.onload = function() {
+        const saved = localStorage.getItem('quickpoll_current');
+        if (saved) {
+            poll = JSON.parse(saved);
+        } else {
+            poll = JSON.parse(JSON.stringify(DEFAULT_POLL));
+        }
+        renderVote();
+    };
+    
+    function renderVote() {
+        document.getElementById('voteQuestion').textContent = poll.question;
+        const container = document.getElementById('voteOptions');
+        container.innerHTML = '';
+        
+        poll.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'vote-option';
+            btn.textContent = opt.text;
+            btn.onclick = () => selectOption(idx);
+            container.appendChild(btn);
+        });
+    }
+    
+    function selectOption(idx) {
+        selectedIdx = idx;
+        document.querySelectorAll('.vote-option').forEach((btn, i) => {
+            btn.classList.toggle('selected', i === idx);
+        });
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'SUBMIT VOTE ✓';
+    }
+    
+    function submitVote() {
+        if (selectedIdx === null) return;
+        
+        poll.options[selectedIdx].votes++;
+        poll.total++;
+        
+        // Save back
+        localStorage.setItem('quickpoll_current', JSON.stringify(poll));
+        
+        // Show results
+        showResults();
+    }
+    
+    function showResults() {
+        document.getElementById('voteScreen').classList.add('hidden');
+        document.getElementById('resultScreen').classList.remove('hidden');
+        
+        document.getElementById('totalCount').textContent = poll.total;
+        const container = document.getElementById('resultsList');
+        container.innerHTML = '';
+        
+        poll.options.forEach(opt => {
+            const pct = poll.total ? Math.round(opt.votes / poll.total * 100) : 0;
+            const div = document.createElement('div');
+            div.style.margin = '15px 0';
+            div.innerHTML = `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                    <span>${opt.text}</span>
+                    <span>${opt.votes} votes (${pct}%)</span>
+                </div>
+                <div class="progress-bg">
+                    <div class="progress-fill" style="width: ${pct}%">
+                        ${pct > 10 ? pct + '%' : ''}
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+</script>
+
+</body>
+</html>
